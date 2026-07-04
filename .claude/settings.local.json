@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm -v)",
+      "Bash(npx prisma *)",
+      "Bash(node -e ' *)",
+      "Bash(npx tsc *)",
+      "Bash(npm run *)",
+      "Bash(mkdir -p \"/c/Users/Admin/Desktop/web inmobiliarias/src/app/\\(public\\)/propiedades/[slug]\")",
+      "Read(//c/Users/Admin/**)"
+    ]
+  }
+}
