@@ -1,5 +1,5 @@
 import { BedDouble, Bath, Ruler } from "lucide-react";
-import type { Property } from "@prisma/client";
+import type { Property } from "@/types/property";
 import {
   formatPrice,
   OPERATION_LABELS,

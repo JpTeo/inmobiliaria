@@ -1,7 +1,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { BedDouble, Bath, Car, Ruler } from "lucide-react";
-import type { Property, PropertyImage } from "@prisma/client";
+import type { Property } from "@/types/property";
 import {
   cn,
   formatPrice,
@@ -11,7 +11,7 @@ import {
   PROPERTY_TYPE_LABELS,
 } from "@/lib/utils";
 
-type PropertyCardData = Property & { images: PropertyImage[] };
+type PropertyCardData = Property;
 
 export function PropertyCard({
   property,

@@ -1,12 +1,10 @@
 import { Quote } from "lucide-react";
-import { prisma } from "@/lib/prisma";
+import { testimonials as allTestimonials } from "@/data/testimonials";
 import { AnimatedSection } from "@/components/shared/AnimatedSection";
 import { Container } from "@/components/ui/Container";
 
-export async function Testimonials() {
-  const testimonials = await prisma.testimonial.findMany({
-    orderBy: { order: "asc" },
-  });
+export function Testimonials() {
+  const testimonials = [...allTestimonials].sort((a, b) => a.order - b.order);
 
   if (testimonials.length === 0) return null;
 

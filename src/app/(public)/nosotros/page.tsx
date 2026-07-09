@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { HeartHandshake, Sparkles, ShieldCheck, Compass } from "lucide-react";
 import { getSiteConfig } from "@/lib/site-config";
-import { prisma } from "@/lib/prisma";
+import { properties } from "@/data/properties";
 import { Container } from "@/components/ui/Container";
 import { ButtonLink } from "@/components/ui/Button";
 import { AnimatedSection } from "@/components/shared/AnimatedSection";
@@ -39,10 +39,8 @@ const VALUES = [
 ];
 
 export default async function AboutPage() {
-  const [config, propertyCount] = await Promise.all([
-    getSiteConfig(),
-    prisma.property.count({ where: { published: true } }),
-  ]);
+  const config = await getSiteConfig();
+  const propertyCount = properties.filter((p) => p.published).length;
 
   const stats = [
     { label: "Años de trayectoria", value: "15+" },

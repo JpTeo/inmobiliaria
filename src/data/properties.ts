@@ -1,8 +1,5 @@
-import { PrismaClient, Prisma } from "@prisma/client";
-import { DEFAULT_SITE_CONFIG } from "../src/lib/site-config";
-import { slugify } from "../src/lib/utils";
-
-const prisma = new PrismaClient();
+import { slugify } from "@/lib/utils";
+import type { Property, PropertyImage } from "@/types/property";
 
 // Curated, verified Unsplash real estate / interior photo IDs (exteriors,
 // living rooms, kitchens, bedrooms, bathrooms) so the demo catalogue looks
@@ -41,20 +38,19 @@ function unsplashUrl(id: string) {
   return `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=1200&h=800&q=80`;
 }
 
-function propertyImages(propertyIndex: number, count: number) {
+function propertyImages(propertyIndex: number, slug: string, count: number): PropertyImage[] {
   return Array.from({ length: count }, (_, i) => {
-    const id =
-      UNSPLASH_IDS[(propertyIndex * 3 + i) % UNSPLASH_IDS.length];
-    return { url: unsplashUrl(id), order: i };
+    const id = UNSPLASH_IDS[(propertyIndex * 3 + i) % UNSPLASH_IDS.length];
+    return { id: `${slug}-img-${i}`, url: unsplashUrl(id), order: i };
   });
 }
 
 type PropertySeed = Omit<
-  Prisma.PropertyCreateInput,
-  "slug" | "images" | "leads"
+  Property,
+  "id" | "slug" | "images" | "createdAt" | "updatedAt"
 > & { imageCount?: number };
 
-const properties: PropertySeed[] = [
+const PROPERTY_SEEDS: PropertySeed[] = [
   {
     title: "Casa de diseño en Nordelta",
     description:
@@ -432,76 +428,24 @@ const properties: PropertySeed[] = [
   },
 ];
 
-const testimonials = [
-  {
-    name: "Marina Gómez",
-    role: "Compró en Belgrano",
-    content:
-      "El equipo nos acompañó en todo el proceso, desde la búsqueda hasta la escrituración. Muy profesionales y siempre disponibles para responder dudas.",
-    order: 0,
-  },
-  {
-    name: "Diego Fernández",
-    role: "Alquiló en Palermo",
-    content:
-      "Encontré el departamento ideal en menos de dos semanas. La atención fue excelente y el proceso de firma súper simple.",
-    order: 1,
-  },
-  {
-    name: "Lucía Álvarez",
-    role: "Vendió su casa en San Isidro",
-    content:
-      "Vendimos nuestra casa familiar a un precio justo y en tiempo récord. Nos sentimos acompañados en cada paso.",
-    order: 2,
-  },
-  {
-    name: "Roberto Pérez",
-    role: "Invirtió en Puerto Madero",
-    content:
-      "Como inversor busco confianza y transparencia. Esta inmobiliaria cumplió con todo lo prometido y más.",
-    order: 3,
-  },
-];
+const BASE_DATE = new Date("2026-07-04T12:00:00.000Z").getTime();
+const DAY_MS = 24 * 60 * 60 * 1000;
 
-async function main() {
-  console.log("Seeding database...");
+export const properties: Property[] = PROPERTY_SEEDS.map((seed, index) => {
+  const { imageCount, ...rest } = seed;
+  const slug = slugify(`${seed.title}-${seed.neighborhood}`);
+  // Later items in the list are "more recent" (mirrors the original seed
+  // order, where each row was inserted after the previous one).
+  const createdAt = new Date(
+    BASE_DATE - (PROPERTY_SEEDS.length - index) * DAY_MS,
+  ).toISOString();
 
-  await prisma.lead.deleteMany();
-  await prisma.propertyImage.deleteMany();
-  await prisma.property.deleteMany();
-  await prisma.testimonial.deleteMany();
-  await prisma.siteConfig.deleteMany();
-
-  await prisma.siteConfig.create({ data: DEFAULT_SITE_CONFIG });
-
-  for (const t of testimonials) {
-    await prisma.testimonial.create({ data: t });
-  }
-
-  for (const [index, { imageCount, ...property }] of properties.entries()) {
-    const baseSlug = slugify(
-      `${property.title}-${property.neighborhood}`,
-    );
-
-    await prisma.property.create({
-      data: {
-        ...property,
-        slug: baseSlug,
-        images: {
-          create: propertyImages(index, imageCount ?? 4),
-        },
-      },
-    });
-  }
-
-  console.log(`Seeded ${properties.length} properties, ${testimonials.length} testimonials and site config.`);
-}
-
-main()
-  .catch((e) => {
-    console.error(e);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+  return {
+    ...rest,
+    id: slug,
+    slug,
+    images: propertyImages(index, slug, imageCount ?? 4),
+    createdAt,
+    updatedAt: createdAt,
+  };
+});

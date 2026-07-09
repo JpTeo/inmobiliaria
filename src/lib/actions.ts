@@ -1,6 +1,5 @@
 "use server";
 
-import { prisma } from "@/lib/prisma";
 import { leadFormSchema } from "@/lib/validations";
 
 export type LeadActionState = {
@@ -8,6 +7,12 @@ export type LeadActionState = {
   message?: string;
 };
 
+/**
+ * Front-end-only mode: there is no backend yet, so this just validates the
+ * form and reports success without persisting anything. When a backend
+ * comes back, replace the body below with a real write (DB insert, email
+ * service, CRM webhook, etc.) — the form/UI don't need to change.
+ */
 export async function createLead(
   _prevState: LeadActionState,
   formData: FormData,
@@ -26,18 +31,6 @@ export async function createLead(
       message: parsed.error.issues[0]?.message ?? "Revisá los datos ingresados.",
     };
   }
-
-  const { name, email, phone, message, propertyId } = parsed.data;
-
-  await prisma.lead.create({
-    data: {
-      name,
-      email,
-      phone: phone || null,
-      message,
-      propertyId: propertyId || null,
-    },
-  });
 
   return {
     status: "success",

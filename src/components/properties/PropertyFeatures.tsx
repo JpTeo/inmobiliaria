@@ -1,5 +1,5 @@
 import { Ruler, BedDouble, Bath, Car, Calendar, LayoutGrid } from "lucide-react";
-import type { Property } from "@prisma/client";
+import type { Property } from "@/types/property";
 
 export function PropertyFeatures({ property }: { property: Property }) {
   const items = [

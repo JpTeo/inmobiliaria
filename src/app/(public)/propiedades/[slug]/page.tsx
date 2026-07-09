@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ChevronRight } from "lucide-react";
 import { getPropertyBySlug } from "@/lib/properties";
 import { getSiteConfig } from "@/lib/site-config";
+import { properties } from "@/data/properties";
 import {
   formatPrice,
   OPERATION_LABELS,
@@ -17,6 +18,12 @@ import { PropertySidebar } from "@/components/properties/PropertySidebar";
 import { RelatedProperties } from "@/components/properties/RelatedProperties";
 
 type Params = { slug: string };
+
+export function generateStaticParams() {
+  return properties
+    .filter((property) => property.published)
+    .map((property) => ({ slug: property.slug }));
+}
 
 export async function generateMetadata({
   params,

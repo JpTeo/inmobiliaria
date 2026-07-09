@@ -1,5 +1,5 @@
-import { Prisma } from "@prisma/client";
-import { prisma } from "@/lib/prisma";
+import { properties as allProperties } from "@/data/properties";
+import type { Property } from "@/types/property";
 
 export type PropertyFilters = {
   operation?: string;
@@ -15,44 +15,49 @@ export type PropertySort = "recent" | "price_asc" | "price_desc";
 
 const PAGE_SIZE = 9;
 
-function buildWhere(filters: PropertyFilters): Prisma.PropertyWhereInput {
-  const where: Prisma.PropertyWhereInput = { published: true };
+function matchesFilters(property: Property, filters: PropertyFilters) {
+  if (filters.operation && property.operation !== filters.operation) return false;
+  if (filters.type && property.type !== filters.type) return false;
+  if (filters.city && property.city !== filters.city) return false;
 
-  if (filters.operation) where.operation = filters.operation as never;
-  if (filters.type) where.type = filters.type as never;
-  if (filters.city) where.city = { equals: filters.city };
   if (filters.rooms) {
     const rooms = Number(filters.rooms);
     if (!Number.isNaN(rooms)) {
-      where.rooms = rooms >= 5 ? { gte: 5 } : rooms;
+      if (property.rooms === null) return false;
+      if (rooms >= 5 ? property.rooms < 5 : property.rooms !== rooms) return false;
     }
   }
-  if (filters.minPrice || filters.maxPrice) {
-    where.price = {
-      ...(filters.minPrice ? { gte: Number(filters.minPrice) } : {}),
-      ...(filters.maxPrice ? { lte: Number(filters.maxPrice) } : {}),
-    };
-  }
+
+  if (filters.minPrice && property.price < Number(filters.minPrice)) return false;
+  if (filters.maxPrice && property.price > Number(filters.maxPrice)) return false;
+
   if (filters.q) {
-    where.OR = [
-      { title: { contains: filters.q } },
-      { neighborhood: { contains: filters.q } },
-      { city: { contains: filters.q } },
-      { address: { contains: filters.q } },
-    ];
+    const q = filters.q.toLowerCase();
+    const haystack = [
+      property.title,
+      property.neighborhood,
+      property.city,
+      property.address,
+    ]
+      .join(" ")
+      .toLowerCase();
+    if (!haystack.includes(q)) return false;
   }
 
-  return where;
+  return true;
 }
 
-function buildOrderBy(sort?: PropertySort): Prisma.PropertyOrderByWithRelationInput {
+function sortProperties(items: Property[], sort?: PropertySort) {
+  const sorted = [...items];
   switch (sort) {
     case "price_asc":
-      return { price: "asc" };
+      return sorted.sort((a, b) => a.price - b.price);
     case "price_desc":
-      return { price: "desc" };
+      return sorted.sort((a, b) => b.price - a.price);
     default:
-      return { createdAt: "desc" };
+      return sorted.sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
+      );
   }
 }
 
@@ -61,18 +66,15 @@ export async function listProperties(
   options: { sort?: PropertySort; page?: number } = {},
 ) {
   const page = Math.max(1, options.page ?? 1);
-  const where = buildWhere(filters);
 
-  const [items, total] = await Promise.all([
-    prisma.property.findMany({
-      where,
-      orderBy: buildOrderBy(options.sort),
-      include: { images: { orderBy: { order: "asc" }, take: 1 } },
-      skip: (page - 1) * PAGE_SIZE,
-      take: PAGE_SIZE,
-    }),
-    prisma.property.count({ where }),
-  ]);
+  const filtered = sortProperties(
+    allProperties.filter((p) => p.published && matchesFilters(p, filters)),
+    options.sort,
+  );
+
+  const total = filtered.length;
+  const start = (page - 1) * PAGE_SIZE;
+  const items = filtered.slice(start, start + PAGE_SIZE);
 
   return {
     items,
@@ -83,50 +85,38 @@ export async function listProperties(
   };
 }
 
-export async function getHeroImage() {
-  const property = await prisma.property.findFirst({
-    where: { published: true, images: { some: {} } },
-    orderBy: [{ featured: "desc" }, { createdAt: "desc" }],
-    include: { images: { orderBy: { order: "asc" }, take: 1 } },
-  });
-  return property?.images[0]?.url ?? null;
+export async function getFeaturedProperties(take = 6) {
+  return sortProperties(
+    allProperties.filter((p) => p.published && p.featured),
+  ).slice(0, take);
 }
 
-export function getFeaturedProperties(take = 6) {
-  return prisma.property.findMany({
-    where: { published: true, featured: true },
-    orderBy: { createdAt: "desc" },
-    include: { images: { orderBy: { order: "asc" }, take: 1 } },
-    take,
-  });
+export async function getPropertyBySlug(slug: string) {
+  return allProperties.find((p) => p.slug === slug && p.published) ?? null;
 }
 
-export function getPropertyBySlug(slug: string) {
-  return prisma.property.findFirst({
-    where: { slug, published: true },
-    include: { images: { orderBy: { order: "asc" } } },
-  });
-}
-
-export async function getRelatedProperties(propertyId: string, city: string, take = 3) {
-  return prisma.property.findMany({
-    where: {
-      published: true,
-      city,
-      id: { not: propertyId },
-    },
-    orderBy: { createdAt: "desc" },
-    include: { images: { orderBy: { order: "asc" }, take: 1 } },
-    take,
-  });
+export async function getRelatedProperties(
+  propertyId: string,
+  city: string,
+  take = 3,
+) {
+  return sortProperties(
+    allProperties.filter(
+      (p) => p.published && p.city === city && p.id !== propertyId,
+    ),
+  ).slice(0, take);
 }
 
 export async function getDistinctCities() {
-  const rows = await prisma.property.findMany({
-    where: { published: true },
-    distinct: ["city"],
-    select: { city: true },
-    orderBy: { city: "asc" },
-  });
-  return rows.map((r) => r.city);
+  const cities = new Set(
+    allProperties.filter((p) => p.published).map((p) => p.city),
+  );
+  return Array.from(cities).sort((a, b) => a.localeCompare(b));
+}
+
+export async function getHeroImage() {
+  const published = allProperties.filter((p) => p.published && p.images.length > 0);
+  const featured = sortProperties(published.filter((p) => p.featured));
+  const property = featured[0] ?? sortProperties(published)[0];
+  return property?.images[0]?.url ?? null;
 }
